@@ -9,3 +9,5 @@ data/interim/
 data/parcels/parcels.parquet
 data/parcels/parcels.geojson
 .ipynb_checkpoints/
+
+model/
