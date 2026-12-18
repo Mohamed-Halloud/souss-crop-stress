@@ -39,11 +39,24 @@ Folds have 3 to 7 test parcels, so single-fold scores are noisy; quote the mean 
 
 Alarm = probability above a threshold chosen on the validation period. Lead time = onset minus the first alarm before onset (weeks).
 
+**Lookback 0** (only alarms inside the 3-week label window count, so the lead time is capped at 3 weeks):
+
 | metric | mean | std |
 |---|---|---|
 | detection_rate | 0.77 | 0.2 |
 | median_lead_weeks | 3.0 | 0.0 |
 | mean_lead_weeks | 2.88 | 0.05 |
+| false_alarm_rate | 0.25 | 0.2 |
+| rows_per_episode | 1.92 | 0.16 |
+| n_episodes | 16.6 | 5.32 |
+
+**Lookback 4** (alarms up to 4 weeks before the label window also count, so up to 7 weeks; these early alarms are also false alarms for the 3-week target, so read this table together with the false-alarm rate):
+
+| metric | mean | std |
+|---|---|---|
+| detection_rate | 0.78 | 0.21 |
+| median_lead_weeks | 3.0 | 0.0 |
+| mean_lead_weeks | 3.62 | 0.35 |
 | false_alarm_rate | 0.25 | 0.2 |
 | rows_per_episode | 1.92 | 0.16 |
 | n_episodes | 16.6 | 5.32 |
