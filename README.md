@@ -5,6 +5,7 @@ series. For each parcel and week, the models predict whether water stress will a
 
 - [Problem statement](docs/problem_statement.md): area, task, metrics, roles
 - [Label definition](docs/label_definition.md) and [comparison of two labels](reports/label_comparison.md)
+- [API documentation](docs/api.md)
 - [Modelling notes](reports/notes.md) and [validation report](reports/validation_report.md)
 
 ## Status
@@ -15,17 +16,17 @@ series. For each parcel and week, the models predict whether water stress will a
 | 2 | Parcels and Sentinel-2 download | done |
 | 3 | NDVI / NDMI time series and label | done |
 | 4 | Baselines | done |
-| 5 | GRU and 1D CNN | code done, run the commands below to create the saved models and curves |
-| 6 | Spatial and temporal validation | done, run the commands below to add the 4-week lookback lead time |
-| 7 | Dashboard and alerts (`app/`) | not started |
+| 5 | GRU and 1D CNN | done |
+| 6 | Spatial and temporal validation | done |
+| 7 | Dashboard, alerts and API (`app/`) | done |
 | 8 | Seasonal refresh pipeline | not started |
 
 ## Layout
 
 ```
-app/         dashboard (phase 7, empty for now)
+app/         API (api.py), alert rules (alerts.py), dashboard (dashboard.py, pages in views/, logo in assets/)
 data/        parcels/ and processed/ are in git, raw/ and interim/ are not
-docs/        problem statement, label definition
+docs/        problem statement, label definition, API
 models/      baseline models and scores, deep/ for the GRU and CNN
 notebooks/   01_eda.ipynb, feature_eng.ipynb
 reports/     validation report, notes, score tables, figures/
@@ -49,6 +50,17 @@ python -m pip install -r requirements.txt
 
 On Windows, Smart App Control can block the PyTorch and Zarr libraries ("An Application Control policy
 has blocked this file"). Use another machine, or Colab, in that case.
+
+## Run: the dashboard
+
+The data and the trained models are in git, so nothing else has to run first.
+
+```bash
+python app/run_app.py
+```
+
+It starts the API (`http://127.0.0.1:8000/docs`) and the dashboard (`http://localhost:8501`), and opens the
+browser. Ctrl+C stops both. The satellite background of the map needs an internet connection.
 
 ## Run: models and validation
 

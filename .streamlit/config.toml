@@ -1,0 +1,23 @@
+[server]
+headless = true
+address = "localhost"     # this computer only
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#0C486C"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EDF4F7"
+textColor = "#0F2F40"
+borderColor = "#CFDFE6"
+linkColor = "#0C486C"
+baseRadius = "8px"
+baseFontSize = 16
+font = "'Atkinson Hyperlegible Next':https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap, sans-serif"
+headingFontWeights = [650, 650, 600]
+headingFontSizes = ["2rem", "1.35rem", "1.1rem"]
