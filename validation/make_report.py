@@ -1,4 +1,7 @@
-"""Builds reports/validation_report.md from the CSVs in reports/."""
+"""Builds reports/validation_report.md from the CSVs in reports/.
+
+Run from the repository root: python validation/make_report.py (also called by run_leadtime.py)
+"""
 from pathlib import Path
 import pandas as pd
 
@@ -72,7 +75,15 @@ if lt is not None:
     lt = lt.rename(columns={lt.columns[0]: "metric"}).set_index("metric").round(2)
     out += ["## Warning lead time (strict split)", "",
             "Alarm = probability above a threshold chosen on the validation period. "
-            "Lead time = onset minus the first alarm before onset (weeks).", "", md(lt), ""]
+            "Lead time = onset minus the first alarm before onset (weeks).", "",
+            "**Lookback 0** (only alarms inside the 3-week label window count, so the lead time is capped at 3 weeks):",
+            "", md(lt), ""]
+lt4 = load("lead_time_summary_lookback4.csv")
+if lt4 is not None:
+    lt4 = lt4.rename(columns={lt4.columns[0]: "metric"}).set_index("metric").round(2)
+    out += ["**Lookback 4** (alarms up to 4 weeks before the label window also count, so up to 7 weeks; "
+            "these early alarms are also false alarms for the 3-week target, so read this table "
+            "together with the false-alarm rate):", "", md(lt4), ""]
 
 tb = load("tabular_spatial.csv")
 if tb is not None and d is not None:
@@ -84,5 +95,5 @@ if tb is not None and d is not None:
     out += ["## CNN vs tabular baseline (same strict folds)", "",
             md(pd.DataFrame(cmp).T.round(3)), ""]
 
-Path("reports/validation_report.md").write_text("\n".join(out))
+Path("reports/validation_report.md").write_text("\n".join(out), encoding="utf-8")
 print("wrote reports/validation_report.md")

@@ -1,66 +1,97 @@
 # Souss crop stress
 
-Phase 2 parcel preparation for the Souss crop-stress pipeline. The shared CRS for all projected data is EPSG:32629 (WGS 84 / UTM zone 29N).
+Early warning of crop water stress for orchards in the Souss region (Morocco), from Sentinel-2 time
+series. For each parcel and week, the models predict whether water stress will appear in the next 3 weeks.
+
+- [Problem statement](docs/problem_statement.md): area, task, metrics, roles
+- [Label definition](docs/label_definition.md) and [comparison of two labels](reports/label_comparison.md)
+- [Modelling notes](reports/notes.md) and [validation report](reports/validation_report.md)
+
+## Status
+
+| Phase | Content | State |
+|---|---|---|
+| 1 | Setup and problem definition | done |
+| 2 | Parcels and Sentinel-2 download | done |
+| 3 | NDVI / NDMI time series and label | done |
+| 4 | Baselines | done |
+| 5 | GRU and 1D CNN | code done, run the commands below to create the saved models and curves |
+| 6 | Spatial and temporal validation | done, run the commands below to add the 4-week lookback lead time |
+| 7 | Dashboard and alerts (`app/`) | not started |
+| 8 | Seasonal refresh pipeline | not started |
 
 ## Layout
 
-- `src/data/prepare_parcels.py` — merges and cleans raw parcel polygons.
-- `src/data/clean_s2.py`, `src/data/merge_s2.py` — placeholders for the Sentinel-2 stage; no implementation yet.
-- `data/parcels/parcels_raw.geojson`, `data/parcels/parcels_raw23.geojson` — raw polygon inputs (WGS84).
-- `data/parcels/parcels.parquet` — generated parcel table, EPSG:32629.
-- `data/parcels/parcels.geojson` — generated viewing copy, WGS84.
-- `notebooks/explore_s2.ipynb` — empty exploration notebook.
+```
+app/         dashboard (phase 7, empty for now)
+data/        parcels/ and processed/ are in git, raw/ and interim/ are not
+docs/        problem statement, label definition
+models/      baseline models and scores, deep/ for the GRU and CNN
+notebooks/   01_eda.ipynb, feature_eng.ipynb
+reports/     validation report, notes, score tables, figures/
+src/data/        parcels, Sentinel-2 and ERA5 download
+src/features/    zonal statistics, cleaning, label, features
+src/models/      baselines/, DL_models/, compare_models.py
+tests/       quick checks of the code
+validation/  spatial and temporal validation, lead time, report
+```
 
 ## Install
 
-Python 3.13 is used in this project.
+Python 3.13. Run every command from the repository root.
 
 ```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+source .venv/bin/activate       # Linux, macOS
 python -m pip install -r requirements.txt
 ```
 
-## Run
+On Windows, Smart App Control can block the PyTorch and Zarr libraries ("An Application Control policy
+has blocked this file"). Use another machine, or Colab, in that case.
 
-From the repository root:
+## Run: models and validation
+
+The weekly time series is in git, so this part needs no download.
 
 ```bash
+# 1. parcels and quick checks
 python src/data/prepare_parcels.py
+python -m unittest discover -s tests
+
+# 2. label and features
+python src/features/make_label.py
+python src/features/make_features.py
+python src/features/compare_labels.py
+
+# 3. baselines
+python src/models/baselines/train_baseline.py
+python src/models/baselines/eval_expanding.py
+
+# 4. GRU and 1D CNN (tune_DL.py is the longest step)
+python src/models/DL_models/tune_DL.py
+python src/models/DL_models/run_DL.py
+python src/models/compare_models.py
+
+# 5. validation
+python validation/neighbors.py
+python validation/run_validation.py
+python validation/run_leadtime.py
 ```
 
-Options:
+| Step | Main outputs |
+|---|---|
+| 2 | `data/processed/labeled.parquet`, `features.parquet`, `reports/label_comparison.md` |
+| 3 | `models/*.joblib`, `models/baseline_results.csv`, `models/expanding_results.csv` |
+| 4 | `models/deep/` (weights, logs, tuning), `reports/model_comparison.md`, `reports/figures/` |
+| 5 | `reports/validation_report.md` and the CSV files it is built from |
 
-```bash
-python src/data/prepare_parcels.py --shrink 10 --min-area 0.5
-python src/data/prepare_parcels.py --input data/parcels/parcels_raw.geojson data/parcels/parcels_raw23.geojson --outdir data/parcels
-```
+## Run: rebuild the time series from raw data (optional)
 
-The script resolves its project root from its own location, so it also works when invoked by absolute path from another working directory.
+Downloads several GB of imagery and needs a free Google Earth Engine account for the weather. See
+[src/data/README.md](src/data/README.md).
 
-## Output contract
+## Reproducibility
 
-`data/parcels/parcels.parquet` has exactly these columns:
-
-| column | type | description |
-| --- | --- | --- |
-| `parcel_id` | string | unique parcel identifier |
-| `crop` | string | crop class (`orchard` in the current inputs) |
-| `area_ha` | float | post-shrink area in hectares |
-| `geometry` | Polygon | valid, non-empty polygon in EPSG:32629 |
-
-Duplicates with IoU >= 0.9 are collapsed; the later input wins and missing attributes are back-filled from the earlier one. Geometries are repaired, split into polygons, reprojected, shrunk by 10 m by default, and pieces under 0.5 ha are dropped.
-
-`data/parcels/parcels.geojson` is the same table in WGS84 for map viewers.
-
-## Not yet implemented
-
-There is no raster ingestion yet: `data/raw/s2_rasters/s2_<year>.zarr` and `data/processed/timeseries.parquet` are expected by the shared contract but are not produced by this repository yet. The `clean_s2.py` and `merge_s2.py` modules are empty placeholders.
-
-## Checks
-
-```bash
-python -m compileall -q app models src
-python -m unittest discover
-python src/data/prepare_parcels.py
-```
-
-No unit tests are present in the repository; the commands above verify syntax, discovery and the parcel stage.
+Seeds are fixed (0, 1, 2 for the deep models). The baselines give the same scores on every run. Deep
+model scores can differ slightly between machines and PyTorch versions.

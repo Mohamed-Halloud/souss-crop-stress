@@ -1,3 +1,7 @@
+"""Smooth the indices and add trailing 7-day weather -> data/processed/timeseries.parquet.
+
+Run from the repository root: python src/features/build_dataset.py
+"""
 import pandas as pd
 from pathlib import Path
 from scipy.signal import savgol_filter

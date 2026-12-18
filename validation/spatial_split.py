@@ -1,3 +1,4 @@
+"""spatial_split.py: spatial blocks, leave-one-block-out folds with a buffer, and the leakage check."""
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
@@ -23,4 +24,3 @@ def assert_no_leak(train, test, nb):
     pairs = set(zip(nb["a"], nb["b"]))
     bad = [(a, b) for a in train for b in test if (a, b) in pairs]
     assert not bad, f"Neighbor leakage: {bad}"
-    

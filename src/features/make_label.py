@@ -1,3 +1,7 @@
+"""Build the stress label (rule in docs/label_definition.md) -> data/processed/labeled.parquet.
+
+Run from the repository root: python src/features/make_label.py
+"""
 import numpy as np
 import pandas as pd
 from pathlib import Path

@@ -1,3 +1,7 @@
+"""Remove cloud drops and spikes, resample to weekly steps, fill short gaps -> data/interim/s2_clean.parquet.
+
+Run from the repository root: python src/features/clean_s2.py
+"""
 import pandas as pd
 from pathlib import Path
 

@@ -1,10 +1,16 @@
+"""cnn_cv.py: run the CNN (or GRU) through any list of (train parcels, test parcels) folds."""
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from src.models.DL_models.DL_lib import make_windows, make_model, fit, predict, set_seed
+# DL_lib lives in src/models/DL_models; works whatever the current folder is
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "models" / "DL_models"))
+from DL_lib import fit, load_config, make_model, make_windows, predict, set_seed  # noqa: E402
 
 
 def _safe(fn, y, p):
@@ -60,6 +66,7 @@ def make_loaders(d, batch_size=64, seed=0):
 
 def run_cv(df, folds, name="cnn", T=16, K=3, seeds=(0, 1, 2), **window_kw):
     """folds: list of (train_ids, test_ids). Returns (results DataFrame, preds list)."""
+    model_kwargs, lr = load_config(name)
     X, y, meta = make_windows(df, T=T, **window_kw)
     rows, preds = [], []
     for k, (train_ids, test_ids) in enumerate(folds):
@@ -67,8 +74,8 @@ def run_cv(df, folds, name="cnn", T=16, K=3, seeds=(0, 1, 2), **window_kw):
         for seed in seeds:
             set_seed(seed)
             loaders, metas, pw = make_loaders(d, seed=seed)
-            model = make_model(name, X.shape[2])
-            best_val = fit(model, loaders, metas, pw, verbose=False)
+            model = make_model(name, X.shape[2], **model_kwargs)
+            best_val = fit(model, loaders, metas, pw, lr=lr, verbose=False)
             res, p = evaluate_safe(model, loaders["test"], metas["test"])
             rows.append(dict(fold=k, seed=seed, n_test_parcels=len(test_ids),
                              val_PR_AUC_onset=best_val, **res))
@@ -94,14 +101,15 @@ def random_data(X, y, meta, seed, fracs=(0.6, 0.2, 0.2)):
 
 
 def run_random_cv(df, name="cnn", T=16, seeds=(0, 1, 2), **window_kw):
+    model_kwargs, lr = load_config(name)
     X, y, meta = make_windows(df, T=T, **window_kw)
     rows = []
     for seed in seeds:
         set_seed(seed)
         d = random_data(X, y, meta, seed)
         loaders, metas, pw = make_loaders(d, seed=seed)
-        model = make_model(name, X.shape[2])
-        best_val = fit(model, loaders, metas, pw, verbose=False)
+        model = make_model(name, X.shape[2], **model_kwargs)
+        best_val = fit(model, loaders, metas, pw, lr=lr, verbose=False)
         res, _ = evaluate_safe(model, loaders["test"], metas["test"])
         rows.append(dict(scheme="random", seed=seed,
                          val_PR_AUC_onset=best_val, **res))

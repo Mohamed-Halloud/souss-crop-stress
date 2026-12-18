@@ -1,11 +1,14 @@
-"""Strict D=500 rerun (keeps val/test predictions) -> lead time + tabular baseline -> report."""
+"""Strict D=500 rerun (keeps val/test predictions) -> lead time + tabular baseline -> report.
+
+Run from the repository root: python validation/run_leadtime.py
+"""
 from pathlib import Path
 import pandas as pd
 from neighbors import load_parcels
 from spatial_split import make_blocks, spatial_folds, assert_no_leak
 from cnn_cv import run_cv
 from tabular_cv import run_tabular_cv
-from leadtime import summarize_leadtime, HORIZON_WEEKS, LOOKBACK_WEEKS
+from leadtime import summarize_leadtime, HORIZON_WEEKS, LOOKBACK_WEEKS, LOOKBACK_WEEKS_LONG
 
 Path("reports").mkdir(exist_ok=True)
 
@@ -36,6 +39,14 @@ per_fold = lt.groupby("fold")[cols].mean()
 per_fold.agg(["mean", "std"]).T.to_csv("reports/lead_time_summary.csv")
 print(per_fold.round(2))
 print("rows_per_episode should be ~", HORIZON_WEEKS)
+
+# earlier warnings: alarms up to LOOKBACK_WEEKS_LONG weeks before the label window also count
+lt4, eps4 = summarize_leadtime(preds, HORIZON_WEEKS, LOOKBACK_WEEKS_LONG)
+lt4.to_csv(f"reports/lead_time_by_fold_lookback{LOOKBACK_WEEKS_LONG}.csv", index=False)
+eps4.to_csv(f"reports/lead_time_episodes_lookback{LOOKBACK_WEEKS_LONG}.csv", index=False)
+per_fold4 = lt4.groupby("fold")[cols].mean()
+per_fold4.agg(["mean", "std"]).T.to_csv(f"reports/lead_time_summary_lookback{LOOKBACK_WEEKS_LONG}.csv")
+print(per_fold4.round(2))
 
 # tabular baseline, same folds
 run_tabular_cv(df, folds).to_csv("reports/tabular_spatial.csv", index=False)

@@ -1,3 +1,7 @@
+"""neighbors.py: parcel geometry and neighbor table -> data/parcels/parcel_neighbors.csv.
+
+Run from the repository root: python validation/neighbors.py
+"""
 import geopandas as gpd
 import pandas as pd
 import numpy as np

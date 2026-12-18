@@ -1,9 +1,17 @@
+"""Merge the yearly ERA5-Land CSVs and convert the units -> data/interim/era5_daily.parquet.
+
+Run from the repository root: python src/data/merge_era5.py
+"""
+import sys
+
 import numpy as np
 import pandas as pd
 from pathlib import Path
 
 files = sorted(Path("data/raw/era5").glob("era5_series_*.csv"))
 print("Files found:", [f.name for f in files])
+if not files:
+    sys.exit("ERROR: no data/raw/era5/era5_series_<year>.csv. Run download_era5.py first.")
 
 df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 df["date"] = pd.to_datetime(df["date"])

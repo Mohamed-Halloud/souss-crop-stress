@@ -1,9 +1,18 @@
-"""leadtime.py: warning lead time on the strict test folds."""
+"""leadtime.py: warning lead time on the strict test folds.
+
+Episode onset = first y == 1 date + HORIZON_WEEKS. Lead time = onset - first alarm in
+[first y == 1 date - lookback, onset).
+  lookback = 0 : only alarms inside the label window count, so the lead time is capped at 3 weeks.
+  lookback = 4 : alarms up to 4 weeks earlier also count, but never alarms from a previous episode.
+                 An alarm before the label window is also a false alarm for the 3-week target (y == 0),
+                 so read this lead time together with the false-alarm rate.
+"""
 import numpy as np
 import pandas as pd
 
 HORIZON_WEEKS = 3
 LOOKBACK_WEEKS = 0
+LOOKBACK_WEEKS_LONG = 4
 
 
 def pick_threshold(val_y, val_prob, val_meta):
@@ -33,7 +42,11 @@ def lead_times(meta, y, prob, thr, horizon=HORIZON_WEEKS, lookback=LOOKBACK_WEEK
         for i in np.where((g["y"] == 1) & ~cont)[0]:
             t0 = g.loc[i, "date"]
             onset = t0 + pd.Timedelta(weeks=horizon)
-            w = g[(g["date"] >= t0 - pd.Timedelta(weeks=lookback))
+            start = t0 - pd.Timedelta(weeks=lookback)
+            earlier = g.loc[(g["y"] == 1) & (g["date"] < t0), "date"]
+            if len(earlier):                    # do not reach back into the previous episode
+                start = max(start, earlier.max() + pd.Timedelta(days=1))
+            w = g[(g["date"] >= start)
                   & (g["date"] < onset) & g["alarm"]]
             lead = (onset - w["date"].min()).days / 7 if len(w) else np.nan
             out.append(dict(parcel_id=pid, onset=onset,

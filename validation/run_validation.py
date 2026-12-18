@@ -1,3 +1,7 @@
+"""Runs the four split schemes (strict D=500, strict D=1000, temporal, random) and the summary table.
+
+Run from the repository root: python validation/run_validation.py
+"""
 from pathlib import Path
 import pandas as pd
 from neighbors import load_parcels, build_neighbors

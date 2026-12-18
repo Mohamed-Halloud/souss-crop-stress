@@ -6,10 +6,11 @@ Run all commands from the repository root.
 ### Requirements
 
 ```bash
-pip install geopandas shapely pyarrow pystac-client planetary-computer odc-stac xarray rioxarray zarr dask
+python -m pip install -r requirements.txt
 ```
 
-(Also listed in `requirements.txt`.) No account is needed: Planetary Computer assets are signed automatically.
+No account is needed for Sentinel-2: Planetary Computer assets are signed automatically.
+ERA5-Land (step 4) needs a free Google Earth Engine account.
 
 ### Inputs
 
@@ -39,7 +40,7 @@ Read the printed warnings: removed parcels, overlaps, `unknown` crops.
 
 ```bash
 python src/data/download_s2.py --years 2023
-python src/data/download_s2.py --years 2021 2022 2023 2024 2025
+python src/data/download_s2.py
 ```
 
 - Queries Planetary Computer (`sentinel-2-l2a`, scene cloud cover < 80 %, change with `--max-cloud`).
@@ -59,11 +60,31 @@ python src/data/check_s2.py
 
 Must end with `ALL CHECKS PASSED`. It checks at least 2 years, same CRS, grid and extent in every file, reflectance range, brightness consistency between years (baseline offset), valid dates per month and NDVI inside each parcel. The last table shows mean NDVI per parcel for one month (`--month`, default 5): compare a few parcels with the GEE series by hand.
 
+**4. Download the weather (ERA5-Land)**
+
+```bash
+earthengine authenticate
+python src/data/download_era5.py --project <your-ee-project>
+python src/data/merge_era5.py
+```
+
+**5. From rasters to one time series per parcel (Phase 3)**
+
+```bash
+python src/features/zonal_stats.py
+python src/features/clean_s2.py
+python src/features/build_dataset.py
+```
+
+The committed `data/processed/timeseries.parquet` was made from Sentinel-2 series exported from Google
+Earth Engine (`merge_s2.py`). `zonal_stats.py` does the same job from the open rasters. The values can
+differ slightly (resampling, cloud filter), so results change a little if the table is rebuilt this way.
+
 ### Outputs
 
 | Path | In git? |
 |---|---|
-| `data/parcels/parcels.parquet`, `parcels.geojson` | yes |
+| `data/parcels/parcels.parquet`, `parcels.geojson` | no (made in a second by step 1) |
 | `data/raw/s2_rasters/s2_<year>.zarr` | **no** (large, listed in `.gitignore`) |
 
 The rasters are regenerated with step 2, or shared outside git.
@@ -72,4 +93,4 @@ The rasters are regenerated with step 2, or shared outside git.
 
 - Cloud masking uses the SCL layer only; thin haze and cloud edges can remain, so single dates can be noisy (smoothed in Phase 3).
 - Parcels under about 2 ha have few pixels at 20 m and give noisier NDVI.
-- Parcel IDs must keep the same type (string) in every table.
+- Parcel IDs are strings in `parcels.parquet` and integers in the time series tables; the validation code compares them as strings.

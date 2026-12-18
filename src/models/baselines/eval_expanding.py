@@ -1,21 +1,26 @@
+"""Expanding-window check of the baselines: for each test year, train on all earlier years.
+
+Onset rows only. Run from the repository root: python src/models/baselines/eval_expanding.py
+"""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from pathlib import Path
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-K = 3 # horizon in days
+from common import K, NON_FEATURES, add_ndvi_anomaly, add_persistence
 
-df = pd.read_parquet("data/processed/features.parquet").sort_values(["parcel_id", "date"])
-df["year"] = df["date"].dt.year
-df["y_now"] = df.groupby("parcel_id")["y"].shift(K)   # stress at time t (y is the label at t+K)
-df = df.dropna(subset=["y_now"])                       # same rows for every model
+SEED = 0
 
-FEATS = [c for c in df.columns
-         if c not in ("parcel_id", "date", "y", "y_now", "split", "onset_row", "year")]
+base = pd.read_parquet("data/processed/features.parquet")
+base["year"] = base["date"].dt.year
+base = add_persistence(base)
+FEATS = [c for c in base.columns if c not in NON_FEATURES]
+
 
 def make(name):
     if name == "logreg":
@@ -23,18 +28,22 @@ def make(name):
                              LogisticRegression(max_iter=2000, class_weight="balanced"))
     if name == "rf":
         return RandomForestClassifier(n_estimators=300, max_depth=6, min_samples_leaf=10,
-                                      class_weight="balanced_subsample", n_jobs=-1, random_state=0)
+                                      class_weight="balanced_subsample", n_jobs=-1, random_state=SEED)
     return HistGradientBoostingClassifier(max_depth=3, learning_rate=0.05, max_iter=200,
-                                          class_weight="balanced", random_state=0)
+                                          class_weight="balanced", random_state=SEED)
+
 
 def top_frac(y, s, frac=0.2):
     k = max(1, int(len(y) * frac))
     hit = y[np.argsort(-s)[:k]]
     return hit.mean(), hit.sum() / max(1, y.sum())   # precision@top, recall@top
 
+
 rows = []
 for year in (2023, 2024, 2025):
-    cutoff = pd.Timestamp(year, 1, 1) - pd.Timedelta(days=K)   # purge: no target leaks into test year
+    # purge: the target of a row covers the next K weeks, so no training target may reach the test year
+    cutoff = pd.Timestamp(year, 1, 1) - pd.Timedelta(weeks=K)
+    df = add_ndvi_anomaly(base, fit_mask=(base["date"] < cutoff).to_numpy())
     tr = df[df["date"] < cutoff]
     te = df[(df["year"] == year) & (df["onset_row"] == 1)]
     y = te["y"].to_numpy()
@@ -43,7 +52,8 @@ for year in (2023, 2024, 2025):
 
     scores = {
         "persistence": te["y_now"].to_numpy(dtype=float),
-        "ndvi_rule": -te["z_raw"].to_numpy(),
+        "ndvi_threshold": -te["ndvi_z"].to_numpy(),
+        "ndmi_anomaly_rule": -te["z_raw"].to_numpy(),
     }
     for name in ("logreg", "rf", "hgb"):
         m = make(name).fit(tr[FEATS], tr["y"])

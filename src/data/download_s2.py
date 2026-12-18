@@ -107,7 +107,7 @@ def download_year(year, catalog, geobox, parcels_wgs84, max_cloud, outdir, overw
 def main():
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--years", type=int, nargs="+", default=[2021, 2022, 2023, 2024, 2025])
+    parser.add_argument("--years", type=int, nargs="+", default=list(range(2017, 2026)))
     parser.add_argument("--parcels", type=Path, default=root / "data/parcels/parcels.parquet")
     parser.add_argument("--outdir", type=Path, default=root / "data/raw/s2_rasters")
     parser.add_argument("--max-cloud", type=float, default=80, help="scene cloud cover, %%")
